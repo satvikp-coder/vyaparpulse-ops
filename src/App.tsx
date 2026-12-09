@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   BookOpenCheck,
   CheckCircle2,
@@ -8,10 +8,16 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import type { EnrichedReceivable, RawOpsDataset } from './types/ops';
+import type { EnrichedReceivable, RawOpsDataset, WorkspaceData } from './types/ops';
 import {
   createSampleDataset,
   getDashboardData,
+  importDataset,
+  loadWorkspace,
+  logFollowUp,
+  resetDataset,
+  syncSheets,
+  syncTally,
 } from './services/dataService';
 import { formatIndianDate } from './utils/financeCalculations';
 import { SidebarNav, type NavSectionId } from './components/SidebarNav';
@@ -31,9 +37,8 @@ import { CopilotDrawer } from './components/CopilotDrawer';
 import { SystemHealthModal } from './components/SystemHealthModal';
 
 export default function App() {
-  const [rawDataset, setRawDataset] = useState<RawOpsDataset>(() =>
-    createSampleDataset()
-  );
+  const [workspace, setWorkspace] = useState<WorkspaceData | null>(null);
+  const [loading, setLoading] = useState(true);
   const [activeSection, setActiveSection] = useState<NavSectionId>('overview');
   const [kpiHighlight, setKpiHighlight] = useState<KpiTarget | null>(null);
   const [receivableFilter, setReceivableFilter] =
@@ -48,15 +53,29 @@ export default function App() {
   const [selectedFollowUp, setSelectedFollowUp] =
     useState<EnrichedReceivable | null>(null);
   const [importBanner, setImportBanner] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+
+  useEffect(() => {
+    loadWorkspace()
+      .then((data) => setWorkspace(data))
+      .catch((err) => {
+        console.error('Failed to load workspace:', err);
+        setWorkspace({
+          dataset: createSampleDataset(),
+          followUps: [],
+        });
+      })
+      .finally(() => setLoading(false));
+  }, []);
 
   const dashboardData = useMemo(
-    () => getDashboardData(rawDataset),
-    [rawDataset]
+    () => (workspace ? getDashboardData(workspace.dataset, workspace.followUps) : null),
+    [workspace]
   );
 
   const allInvariantsPass = useMemo(
-    () => dashboardData.invariants.every((check) => check.passed),
-    [dashboardData.invariants]
+    () => dashboardData?.invariants.every((check) => check.passed) ?? true,
+    [dashboardData?.invariants]
   );
 
   const scrollToElement = (elementId: string) => {
@@ -90,20 +109,83 @@ export default function App() {
     }
   };
 
-  const handleImportSuccess = (nextDataset: RawOpsDataset, notice: string) => {
-    setRawDataset(nextDataset);
-    setReceivableFilter('all');
-    setImportBanner(notice);
+  const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 5000);
   };
 
-  const handleResetToSample = () => {
-    setRawDataset(createSampleDataset());
-    setReceivableFilter('all');
-    setInventoryFilter('all');
-    setImportBanner(
-      'Restored sample books for Apex Industrial Distributors, Ahmedabad.'
-    );
+  const handleImportSuccess = async (
+    content: string,
+    fileName: string,
+    notice: string
+  ) => {
+    try {
+      const result = await importDataset(content, fileName);
+      setWorkspace(result);
+      setReceivableFilter('all');
+      setImportBanner(notice);
+      showToast('Import successful', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Import failed', 'error');
+    }
   };
+
+  const handleResetToSample = async () => {
+    try {
+      const result = await resetDataset();
+      setWorkspace(result);
+      setReceivableFilter('all');
+      setInventoryFilter('all');
+      setImportBanner(
+        'Restored sample books for Apex Industrial Distributors, Ahmedabad.'
+      );
+      showToast('Sample data restored', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Reset failed', 'error');
+    }
+  };
+
+  const handleSyncTally = async () => {
+    setLoading(true);
+    try {
+      const result = await syncTally();
+      setWorkspace(result);
+      showToast('TallyPrime sync completed', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Tally sync failed', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleFollowUpSubmit = async (
+    receivable: EnrichedReceivable,
+    channel: 'whatsapp' | 'email',
+    subject: string,
+    body: string
+  ) => {
+    try {
+      await logFollowUp(receivable.id, channel, undefined, subject, body);
+      // Refresh follow-ups
+      const fresh = await loadWorkspace();
+      setWorkspace(fresh);
+      setSelectedFollowUp(null);
+      showToast(`Follow-up logged via ${channel}`, 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to log follow-up', 'error');
+    }
+  };
+
+  if (loading || !dashboardData) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="text-center space-y-3">
+          <div className="h-10 w-10 animate-spin rounded-full border-3 border-indigo-600 border-t-transparent mx-auto" />
+          <p className="text-slate-600">Loading VyaparPulse Ops…</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -161,6 +243,16 @@ export default function App() {
 
               <button
                 type="button"
+                onClick={handleSyncTally}
+                disabled={loading}
+                className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-3.5 py-2 text-xs sm:text-sm font-medium text-white hover:bg-amber-700 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <RotateCcw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span>Sync Tally</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setCopilotOpen(true)}
                 className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs sm:text-sm font-medium text-white hover:bg-indigo-700 transition-colors whitespace-nowrap shrink-0"
               >
@@ -211,6 +303,20 @@ export default function App() {
             </div>
           )}
 
+          {/* Toast Notifications */}
+          {toast && (
+            <div
+              className={`fixed bottom-4 right-4 z-50 rounded-xl border px-4 py-3 text-sm font-medium shadow-xl transition-opacity ${
+                toast.type === 'success'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                  : 'border-rose-200 bg-rose-50 text-rose-900'
+              }`}
+              role="alert"
+            >
+              {toast.message}
+            </div>
+          )}
+
           {/* Module 1: Executive KPI Strip */}
           <KpiStrip
             data={dashboardData}
@@ -250,6 +356,15 @@ export default function App() {
               >
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Drop Tally XML / Excel CSV</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleSyncTally}
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-700 transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <RotateCcw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span>Sync Tally</span>
               </button>
             </div>
           </div>
@@ -307,7 +422,7 @@ export default function App() {
       {/* Modals & Drawers */}
       <ImportDataModal
         isOpen={importModalOpen}
-        currentDataset={rawDataset}
+        currentDataset={workspace?.dataset ?? createSampleDataset()}
         onClose={() => setImportModalOpen(false)}
         onImportSuccess={handleImportSuccess}
         onLoadSampleData={handleResetToSample}
@@ -317,6 +432,7 @@ export default function App() {
         receivable={selectedFollowUp}
         companyName={dashboardData.company.name}
         onClose={() => setSelectedFollowUp(null)}
+        onSubmit={handleFollowUpSubmit}
       />
 
       <CopilotDrawer

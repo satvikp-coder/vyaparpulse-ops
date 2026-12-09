@@ -2,6 +2,27 @@ export type AgingBucketKey = '0-30' | '31-60' | '61-90' | '90+';
 
 export type ReceivableStatus = 'Current' | 'Overdue' | 'Critical';
 
+export type FollowUpChannel = 'whatsapp' | 'email';
+
+export interface FollowUpLog {
+  id: number;
+  receivableId: string;
+  partyName: string;
+  invoiceNo: string;
+  channel: FollowUpChannel;
+  sentAt: string;
+  note?: string;
+  subject?: string;
+  message?: string;
+}
+
+export interface PartyNote {
+  id: number;
+  partyName: string;
+  note: string;
+  createdAt: string;
+}
+
 export type InventoryStatus = 'Critical' | 'Reorder' | 'Healthy';
 
 export interface CompanyProfile {
@@ -34,6 +55,7 @@ export interface EnrichedReceivable extends ReceivableRecord {
   daysOverdue: number;
   agingBucket: AgingBucketKey;
   status: ReceivableStatus;
+  lastFollowUp?: FollowUpLog;
 }
 
 export interface AgingBucketSummary {

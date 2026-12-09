@@ -2,6 +2,7 @@ import type {
   CompanyProfile,
   DashboardData,
   EnrichedReceivable,
+  FollowUpLog,
   InventorySku,
   MonthlySalesPoint,
   RawOpsDataset,
@@ -30,6 +31,98 @@ export const SAMPLE_COMPANY: CompanyProfile = {
   financialYear: 'FY 2026-27',
   asOfDate: DEFAULT_AS_OF_DATE,
 };
+
+// API base URL — resolved at runtime from Vite env or window.location
+let apiBaseUrl: string | null = null;
+function getApiBase(): string {
+  if (apiBaseUrl) return apiBaseUrl;
+  const envUrl = import.meta.env?.VITE_API_BASE?.trim();
+  if (envUrl) return (apiBaseUrl = envUrl);
+  // Default to same-origin /api when running behind the integrated server
+  return (apiBaseUrl = '/api');
+}
+
+async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${getApiBase()}${path}`, {
+    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    ...init,
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`API ${path} failed (${res.status}): ${text}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export interface WorkspaceData {
+  dataset: RawOpsDataset;
+  followUps: FollowUpLog[];
+}
+
+export async function loadWorkspace(): Promise<WorkspaceData> {
+  return apiFetch<WorkspaceData>('/workspace');
+}
+
+export async function importDataset(
+  content: string,
+  fileName: string
+): Promise<WorkspaceData> {
+  return apiFetch<WorkspaceData>('/imports', {
+    method: 'POST',
+    body: JSON.stringify({ content, fileName }),
+  });
+}
+
+export async function resetDataset(): Promise<WorkspaceData> {
+  return apiFetch<WorkspaceData>('/dataset/reset', { method: 'POST' });
+}
+
+export async function syncSheets(
+  csvOrRows: string | Record<string, unknown>[],
+  fileName: string
+): Promise<WorkspaceData> {
+  const body =
+    typeof csvOrRows === 'string' ? { csv: csvOrRows, fileName } : { rows: csvOrRows };
+  return apiFetch<WorkspaceData>('/sync/sheets', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function syncTally(): Promise<WorkspaceData> {
+  return apiFetch<WorkspaceData>('/sync/tally', { method: 'POST' });
+}
+
+export async function logFollowUp(
+  receivableId: string,
+  channel: 'whatsapp' | 'email',
+  note?: string,
+  subject?: string,
+  message?: string
+): Promise<{ followUp: FollowUpLog }> {
+  return apiFetch<{ followUp: FollowUpLog }>(`/receivables/${receivableId}/follow-ups`, {
+    method: 'POST',
+    body: JSON.stringify({ channel, note, subject, message }),
+  });
+}
+
+export async function addPartyNote(
+  partyName: string,
+  note: string
+): Promise<{ note: FollowUpLog }> {
+  return apiFetch<{ note: FollowUpLog }>(`/parties/${encodeURIComponent(partyName)}/notes`, {
+    method: 'POST',
+    body: JSON.stringify({ note }),
+  });
+}
+
+export async function listPartyNotes(partyName: string): Promise<{ notes: FollowUpLog[] }> {
+  return apiFetch<{ notes: FollowUpLog[] }>(`/parties/${encodeURIComponent(partyName)}/notes`);
+}
+
+export async function listFollowUps(): Promise<{ followUps: FollowUpLog[] }> {
+  return apiFetch<{ followUps: FollowUpLog[] }>('/follow-ups');
+}
 
 const SAMPLE_RECEIVABLES: ReceivableRecord[] = [
   {
@@ -367,14 +460,19 @@ export function createSampleDataset(): RawOpsDataset {
 
 /**
  * Pure dashboard computation pipeline — converts any RawOpsDataset into complete UI metrics.
+ * Optionally enriches receivables with latest follow-up logs.
  */
-export function getDashboardData(dataset?: RawOpsDataset): DashboardData {
+export function getDashboardData(
+  dataset?: RawOpsDataset,
+  followUpLogs: FollowUpLog[] = []
+): DashboardData {
   const activeDataset = dataset ?? createSampleDataset();
   const asOfDate = activeDataset.company.asOfDate || DEFAULT_AS_OF_DATE;
 
   const enrichedReceivables = enrichReceivables(
     activeDataset.receivables,
-    asOfDate
+    asOfDate,
+    followUpLogs
   );
 
   const agingBuckets = calculateAgingBuckets(enrichedReceivables);
@@ -509,7 +607,7 @@ export function normalizeDateString(raw: string): string | null {
   return null;
 }
 
-function validateYmd(year: number, month: number, day: number): string | null {
+export function validateYmd(year: number, month: number, day: number): string | null {
   if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
     return null;
   }
@@ -524,13 +622,13 @@ function validateYmd(year: number, month: number, day: number): string | null {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-function addDaysIso(isoDate: string, days: number): string {
+export function addDaysIso(isoDate: string, days: number): string {
   const [y, m, d] = isoDate.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d + days));
   return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
 }
 
-function parseNumericAmount(raw: string): number | null {
+export function parseNumericAmount(raw: string): number | null {
   const cleaned = raw
     .replace(/₹/g, '')
     .replace(/INR/gi, '')
@@ -548,7 +646,7 @@ function parseNumericAmount(raw: string): number | null {
 /**
  * RFC-4180 CSV parser supporting quoted fields, embedded commas, and CRLF/LF newlines.
  */
-function parseCsvRows(text: string): string[][] {
+export function parseCsvRows(text: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';
@@ -600,7 +698,7 @@ function parseCsvRows(text: string): string[][] {
   return rows;
 }
 
-function findHeaderIndex(headers: string[], candidates: string[]): number {
+export function findHeaderIndex(headers: string[], candidates: string[]): number {
   const normalizedHeaders = headers.map((h) =>
     h.toLowerCase().replace(/[^a-z0-9]/g, '')
   );
@@ -611,7 +709,7 @@ function findHeaderIndex(headers: string[], candidates: string[]): number {
   return -1;
 }
 
-function rebuildSalesHistoryFromReceivables(
+export function rebuildSalesHistoryFromReceivables(
   baseHistory: MonthlySalesPoint[],
   receivables: ReceivableRecord[]
 ): MonthlySalesPoint[] {
@@ -636,7 +734,7 @@ function rebuildSalesHistoryFromReceivables(
   return cloned;
 }
 
-function parseCsvImport(
+export function parseCsvImport(
   content: string,
   fileName: string,
   currentDataset: RawOpsDataset
@@ -850,7 +948,7 @@ function parseCsvImport(
   };
 }
 
-function decodeXmlEntities(text: string): string {
+export function decodeXmlEntities(text: string): string {
   return text
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
@@ -860,7 +958,7 @@ function decodeXmlEntities(text: string): string {
     .trim();
 }
 
-function extractXmlTag(block: string, tagName: string): string | null {
+export function extractXmlTag(block: string, tagName: string): string | null {
   const regex = new RegExp(
     `<${tagName}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tagName}>`,
     'i'
@@ -869,7 +967,7 @@ function extractXmlTag(block: string, tagName: string): string | null {
   return match ? decodeXmlEntities(match[1]) : null;
 }
 
-function parseTallyXmlImport(
+export function parseTallyXmlImport(
   content: string,
   fileName: string,
   currentDataset: RawOpsDataset
@@ -881,6 +979,15 @@ function parseTallyXmlImport(
       errors: [
         'Malformed XML: File does not start with a valid XML element (<ENVELOPE> or <?xml).',
       ],
+      warnings: [],
+    };
+  }
+
+  // Reject DTD and entity declarations (XXE prevention)
+  if (/<!(?:DOCTYPE|ENTITY)\b/i.test(trimmed)) {
+    return {
+      success: false,
+      errors: ['DTD and entity declarations are not accepted in Tally XML.'],
       warnings: [],
     };
   }

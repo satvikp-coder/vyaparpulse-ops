@@ -1,0 +1,20 @@
+[    1199ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:3000/node_modules/.vite/deps/react-dom_client.js?v=19466b0a:15794
+[    1261ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3000/favicon.ico:1
+[   20050ms] [LOG] [vite] server connection lost. Polling for restart... @ http://localhost:3000/@vite/client:1078
+[   41000ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/api/imports:1
+[   66399ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/api/receivables/REC-001/follow-ups:1
+[   94720ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/api/follow-ups:1
+[   94720ms] [ERROR] TypeError: Failed to fetch
+    at eval (eval at <anonymous> (eval at evaluate (:370:30)), <anonymous>:1:8)
+    at eval (eval at evaluate (:370:30), <anonymous>:4:50)
+    at UtilityScript.evaluate (<anonymous>:372:16)
+    at UtilityScript.<anonymous> (<anonymous>:1:44) @ http://localhost:3000/@vite/client:364
+[  100000ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/api/follow-ups:1
+[  106265ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/api/health:1
+[  140215ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/api/health:1
+[  140215ms] [ERROR] Fetch error: TypeError: Failed to fetch
+    at eval (eval at <anonymous> (eval at evaluate (:370:30)), <anonymous>:1:8)
+    at eval (eval at evaluate (:370:30), <anonymous>:4:50)
+    at UtilityScript.evaluate (<anonymous>:372:16)
+    at UtilityScript.<anonymous> (<anonymous>:1:44) @ http://localhost:3000/@vite/client:364
+[  174587ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:3000/node_modules/.vite/deps/react-dom_client.js?v=19466b0a:15794

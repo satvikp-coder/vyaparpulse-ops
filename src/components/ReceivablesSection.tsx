@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   ArrowUpDown,
+  Clock,
   MessageSquare,
   Search,
   X,
@@ -379,6 +380,7 @@ export function ReceivablesSection({
                 </button>
               </th>
               <th className="px-2 py-3 whitespace-nowrap">Status</th>
+              <th className="px-2 py-3 whitespace-nowrap">Last Followed Up</th>
               <th className="py-3 pl-2 pr-5 text-right whitespace-nowrap">
                 Action
               </th>
@@ -445,6 +447,26 @@ export function ReceivablesSection({
                   </td>
                   <td className="px-2 py-3 whitespace-nowrap">
                     {renderStatusBadge(row.status)}
+                  </td>
+                  <td className="px-2 py-3 whitespace-nowrap">
+                    {row.lastFollowUp ? (
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-600 border border-slate-200/80 whitespace-nowrap"
+                        title={
+                          `${row.lastFollowUp.channel} · ${row.lastFollowUp.note ?? 'No note'}`
+                        }
+                      >
+                        <Clock className="h-2.5 w-2.5" aria-hidden="true" />
+                        <span className="font-mono tabular-nums">
+                          {formatIndianDate(row.lastFollowUp.sentAt)}
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                          {row.lastFollowUp.channel === 'whatsapp' ? '💬' : '📧'}
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-slate-400">—</span>
+                    )}
                   </td>
                   <td className="py-3 pl-2 pr-5 text-right whitespace-nowrap">
                     <button

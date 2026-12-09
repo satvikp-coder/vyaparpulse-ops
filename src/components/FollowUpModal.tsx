@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, Mail, MessageSquare, X } from 'lucide-react';
+import { Check, Copy, Mail, MessageSquare, X, Send } from 'lucide-react';
 import type { EnrichedReceivable } from '../types/ops';
 import { generateReminder } from '../services/dataService';
 import { formatIndianDate, formatINR } from '../utils/financeCalculations';
@@ -8,12 +8,19 @@ interface FollowUpModalProps {
   receivable: EnrichedReceivable | null;
   companyName: string;
   onClose: () => void;
+  onSubmit: (
+    receivable: EnrichedReceivable,
+    channel: 'whatsapp' | 'email',
+    subject: string,
+    body: string
+  ) => Promise<void>;
 }
 
 export function FollowUpModal({
   receivable,
   companyName,
   onClose,
+  onSubmit,
 }: FollowUpModalProps) {
   const [language, setLanguage] = useState<'english' | 'hinglish'>('english');
   const [channel, setChannel] = useState<'whatsapp' | 'email'>('whatsapp');
@@ -21,6 +28,7 @@ export function FollowUpModal({
   const [messageBody, setMessageBody] = useState('');
   const [tone, setTone] = useState<'Polite' | 'Firm' | 'Escalated'>('Polite');
   const [copied, setCopied] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (!receivable) return;
@@ -61,6 +69,16 @@ export function FollowUpModal({
     } catch {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2400);
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await onSubmit(receivable, channel, subject, messageBody);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -105,6 +123,7 @@ export function FollowUpModal({
             onClick={onClose}
             aria-label="Close payment follow-up modal"
             className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+            disabled={submitting}
           >
             <X className="h-5 w-5" />
           </button>
@@ -119,6 +138,7 @@ export function FollowUpModal({
               <button
                 type="button"
                 onClick={() => setLanguage('english')}
+                disabled={submitting}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                   language === 'english'
                     ? 'bg-white text-slate-900 shadow-xs'
@@ -130,6 +150,7 @@ export function FollowUpModal({
               <button
                 type="button"
                 onClick={() => setLanguage('hinglish')}
+                disabled={submitting}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                   language === 'hinglish'
                     ? 'bg-white text-slate-900 shadow-xs'
@@ -145,6 +166,7 @@ export function FollowUpModal({
               <button
                 type="button"
                 onClick={() => setChannel('whatsapp')}
+                disabled={submitting}
                 className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                   channel === 'whatsapp'
                     ? 'bg-white text-slate-900 shadow-xs'
@@ -157,6 +179,7 @@ export function FollowUpModal({
               <button
                 type="button"
                 onClick={() => setChannel('email')}
+                disabled={submitting}
                 className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                   channel === 'email'
                     ? 'bg-white text-slate-900 shadow-xs'
@@ -232,6 +255,25 @@ export function FollowUpModal({
               className="w-full rounded-lg border border-slate-300 bg-slate-50/50 p-3.5 text-sm leading-relaxed text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
             />
           </div>
+
+          {/* Last Follow-Up Badge */}
+          {receivable.lastFollowUp && (
+            <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs">
+              <div className="flex items-center gap-1.5 text-slate-600">
+                <span className="font-medium">Last followed up:</span>
+                <span className="font-mono tabular-nums">
+                  {formatIndianDate(receivable.lastFollowUp.sentAt)}
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                  {receivable.lastFollowUp.channel === 'whatsapp' ? '💬' : '📧'}
+                  {receivable.lastFollowUp.channel}
+                </span>
+              </div>
+              {receivable.lastFollowUp.note && (
+                <p className="mt-1.5 text-slate-700">{receivable.lastFollowUp.note}</p>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Footer */}
@@ -239,31 +281,44 @@ export function FollowUpModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+            disabled={submitting}
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap disabled:opacity-50"
           >
             Close
           </button>
-          <button
-            type="button"
-            onClick={() => void handleCopy()}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white transition-colors whitespace-nowrap ${
-              copied
-                ? 'bg-emerald-600 hover:bg-emerald-700'
-                : 'bg-indigo-600 hover:bg-indigo-700'
-            }`}
-          >
-            {copied ? (
-              <>
-                <Check className="h-4 w-4" aria-hidden="true" />
-                <span>Copied to Clipboard</span>
-              </>
-            ) : (
-              <>
-                <Copy className="h-4 w-4" aria-hidden="true" />
-                <span>Copy Message</span>
-              </>
-            )}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopy}
+              disabled={submitting}
+              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white transition-colors whitespace-nowrap ${
+                copied
+                  ? 'bg-emerald-600 hover:bg-emerald-700'
+                  : 'bg-indigo-600 hover:bg-indigo-700'
+              }`}
+            >
+              {copied ? (
+                <>
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4" aria-hidden="true" />
+                  <span>Copy Message</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={submitting}
+              className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Send className={`h-4 w-4 ${submitting ? 'animate-spin' : ''}`} aria-hidden="true" />
+              <span>{submitting ? 'Logging…' : 'Log Follow-Up'}</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

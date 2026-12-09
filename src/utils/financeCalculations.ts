@@ -4,6 +4,7 @@ import type {
   DashboardData,
   EnrichedInventorySku,
   EnrichedReceivable,
+  FollowUpLog,
   GstSummary,
   InventoryHealthSummary,
   InventorySku,
@@ -149,18 +150,31 @@ export function getAgingBucket(daysOverdue: number): AgingBucketKey {
  * Maps overdue days into semantic status labels.
  */
 export function getReceivableStatus(daysOverdue: number): ReceivableStatus {
-  if (daysOverdue === 0) return 'Current';
+  if (daysOverdue <= 0) return 'Current';
   if (daysOverdue <= 60) return 'Overdue';
   return 'Critical';
 }
 
 /**
  * Enriches raw receivables with calculated overdue days, aging bucket, and status.
+ * Optionally attaches the latest follow-up log per receivable (by sentAt descending).
  */
 export function enrichReceivables(
   receivables: ReceivableRecord[],
-  referenceDateIso: string
+  referenceDateIso: string,
+  followUpLogs: FollowUpLog[] = []
 ): EnrichedReceivable[] {
+  const followUpByReceivable = new Map<string, FollowUpLog>();
+  // Sort by sentAt descending to get latest first
+  const sortedLogs = [...followUpLogs].sort(
+    (a, b) => new Date(b.sentAt).getTime() - new Date(a.sentAt).getTime()
+  );
+  for (const log of sortedLogs) {
+    if (!followUpByReceivable.has(log.receivableId)) {
+      followUpByReceivable.set(log.receivableId, log);
+    }
+  }
+
   return receivables.map((rec) => {
     const amountDue = Math.max(0, Math.round(Number(rec.amountDue) || 0));
     const daysOverdue = calculateOverdueDays(rec.dueDate, referenceDateIso);
@@ -172,6 +186,7 @@ export function enrichReceivables(
       daysOverdue,
       agingBucket,
       status,
+      lastFollowUp: followUpByReceivable.get(rec.id),
     };
   });
 }

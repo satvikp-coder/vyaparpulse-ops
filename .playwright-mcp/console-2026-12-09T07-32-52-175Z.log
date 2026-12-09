@@ -1,0 +1,18 @@
+[     351ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/src/utils/financeCalculations.ts:1
+[     351ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/src/components/SidebarNav.tsx:1
+[     351ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/src/components/KpiStrip.tsx:1
+[     351ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/src/components/ReceivablesSection.tsx:1
+[     351ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/src/components/SalesAndGstSection.tsx:1
+[     351ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/src/components/InventoryHealthSection.tsx:1
+[     351ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/src/components/ImportDataModal.tsx:1
+[     351ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/src/components/FollowUpModal.tsx:1
+[     352ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/src/components/CopilotDrawer.tsx:1
+[     352ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/src/components/SystemHealthModal.tsx:1
+[     352ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/@vite/client:1
+[     352ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/src/services/dataService.ts:1
+[     354ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/node_modules/.vite/deps/react.js?v=5c1db95d:1
+[     354ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/node_modules/.vite/deps/lucide-react.js?v=6b7f0452:1
+[     355ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_RESET @ http://localhost:3000/node_modules/.vite/deps/react-D1_2JEJz.js?v=afa6856b:1
+[     359ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:3000/favicon.ico:1
+[     377ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_RESET @ http://localhost:3000/node_modules/.vite/deps/react-dom_client.js?v=67f779e2:1
+[   10897ms] [LOG] Console errors captured: [] @ :1
