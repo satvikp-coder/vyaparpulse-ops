@@ -1,12 +1,8 @@
 import express from 'express';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { OpsDatabase } from './db';
-import { createOpsRouter } from './routes/ops';
-import { registerCopilotRoute } from './routes/copilot';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const projectRoot = path.resolve(__dirname, '..');
+import { OpsDatabase } from './db.js';
+import { createOpsRouter } from './routes/ops.js';
+import { registerCopilotRoute } from './routes/copilot.js';
 
 export async function startServer(): Promise<void> {
   const app = express();
@@ -14,7 +10,7 @@ export async function startServer(): Promise<void> {
   const isProduction = process.env.NODE_ENV === 'production';
   const databasePath = process.env.DATABASE_PATH
     ? path.resolve(process.cwd(), process.env.DATABASE_PATH)
-    : path.resolve(projectRoot, 'data', 'vyaparpulse.sqlite');
+    : path.resolve(process.cwd(), 'data', 'vyaparpulse.sqlite');
   const db = new OpsDatabase(databasePath);
 
   app.disable('x-powered-by');
@@ -53,7 +49,7 @@ export async function startServer(): Promise<void> {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.resolve(projectRoot, 'dist');
+    const distPath = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
@@ -89,3 +85,8 @@ export async function startServer(): Promise<void> {
   process.once('SIGINT', shutdown);
   process.once('SIGTERM', shutdown);
 }
+
+startServer().catch((error) => {
+  console.error('Failed to start VyaparPulse Ops server:', error);
+  process.exit(1);
+});
