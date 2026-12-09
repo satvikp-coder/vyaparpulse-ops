@@ -1,0 +1,6 @@
+{
+  "name": "VyaparPulse Ops",
+  "description": "Internal Operations & Finance Command Center for Indian SMEs — receivables aging, live Tally XML/CSV import, GST payable tracking, inventory health, and AI Ops Copilot.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
