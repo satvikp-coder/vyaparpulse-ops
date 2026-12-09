@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "start": "node server.ts",
-    "build": "vite build",
+    "start": "node dist/server/server/index.js",
+    "build": "vite build && tsc -p tsconfig.server.json && node -e \"const fs=require('fs');fs.cpSync('server','dist/server',{recursive:true});\"",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
@@ -22,6 +22,7 @@
     "fast-xml-parser": "^5.12.1",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
+    "node-fetch": "^2.7.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "recharts": "^3.11.3",
