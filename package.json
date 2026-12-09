@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "start": "node dist/server/server/index.js",
+    "start": "node server.js",
     "build": "vite build && tsc -p tsconfig.server.json && node -e \"const fs=require('fs');fs.cpSync('server','dist/server',{recursive:true});\"",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",

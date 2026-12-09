@@ -3,8 +3,9 @@ services:
     name: vyaparpulse-ops
     runtime: node
     plan: free
+    rootDir: .
     buildCommand: npm install && npm run build
-    startCommand: npm start
+    startCommand: node dist/server/server/index.js
     envVars:
       - key: NODE_ENV
         value: production
@@ -18,7 +19,3 @@ services:
         value: nvidia/nemotron-3.5-lightning-30b-a3b
       - key: PORT
         value: "3000"
-    disk:
-      name: data
-      mountPath: ./data
-      sizeGB: 1
