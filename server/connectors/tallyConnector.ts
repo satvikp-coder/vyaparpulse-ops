@@ -2,13 +2,13 @@ import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import {
   createSampleDataset,
   normalizeDateString,
-} from '../../src/services/dataService';
+} from '../../src/services/dataService.js';
 import type {
   InventorySku,
   MonthlySalesPoint,
   RawOpsDataset,
   ReceivableRecord,
-} from '../../src/types/ops';
+} from '../../src/types/ops.js';
 
 export type TallyMode = 'auto' | 'live' | 'mock';
 export type TallyReportName = 'Day Book' | 'Ledger Outstandings' | 'Stock Summary';
@@ -252,12 +252,13 @@ export function parseTallyStockSummary(
       directText(stockItem, 'NAME') ??
       directText(stockItem, 'STOCKITEMNAME') ??
       skuCodeCandidate;
-    if (!skuCodeCandidate) continue;
+    if (!skuCodeCandidate || !displayName) continue;
 
     // Try to match existing by SKU code first, then by name
+    const displayNameLower = displayName.toLowerCase();
     const previous =
       existingByCode.get(skuCodeCandidate.toLowerCase()) ??
-      existingByName.get(displayName.toLowerCase());
+      existingByName.get(displayNameLower);
     const closingBalance = directText(stockItem, 'CLOSINGBALANCE') ?? '';
     const currentStock = parseQuantity(closingBalance) ?? previous?.currentStock ?? 0;
     const unit =

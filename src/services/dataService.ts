@@ -8,7 +8,7 @@ import type {
   RawOpsDataset,
   ReceivableRecord,
   ReminderDraft,
-} from '../types/ops';
+} from '../types/ops.js';
 import {
   calculateAgingBuckets,
   calculateGstSummary,
@@ -19,7 +19,17 @@ import {
   formatIndianDate,
   isValidGstin,
   verifyCalculationInvariants,
-} from '../utils/financeCalculations';
+} from '../utils/financeCalculations.js';
+
+// TypeScript doesn't know about import.meta.env in Node.js environments
+// Vite injects it in browser; we use process.env in Node.js
+// Use a type-safe getter for VITE_API_BASE
+function getViteApiBase(): string | undefined {
+  // In browser (Vite), import.meta.env exists; in Node.js, it doesn't
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const metaEnv = (typeof import.meta !== 'undefined' ? (import.meta as any).env : undefined) as Record<string, string | undefined> | undefined;
+  return metaEnv?.VITE_API_BASE;
+}
 
 export const DEFAULT_AS_OF_DATE = '2026-12-08';
 
@@ -32,12 +42,15 @@ export const SAMPLE_COMPANY: CompanyProfile = {
   asOfDate: DEFAULT_AS_OF_DATE,
 };
 
-// API base URL — resolved at runtime from Vite env or window.location
+// API base URL — resolved at runtime from Vite env (browser) or process.env (server)
 let apiBaseUrl: string | null = null;
 function getApiBase(): string {
   if (apiBaseUrl) return apiBaseUrl;
-  const envUrl = import.meta.env?.VITE_API_BASE?.trim();
-  if (envUrl) return (apiBaseUrl = envUrl);
+  // Vite injects import.meta.env in browser; Node.js uses process.env
+  const viteEnv = getViteApiBase();
+  const nodeEnv = process.env.VITE_API_BASE;
+  const envUrl = viteEnv ?? nodeEnv;
+  if (typeof envUrl === 'string' && envUrl.trim()) return (apiBaseUrl = envUrl.trim());
   // Default to same-origin /api when running behind the integrated server
   return (apiBaseUrl = '/api');
 }
