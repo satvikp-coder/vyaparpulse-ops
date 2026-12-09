@@ -26,9 +26,10 @@ export async function startServer(): Promise<void> {
       status: 'ok',
       database: 'sqlite',
       aiConfigured: Boolean(
-        process.env.GEMINI_API_KEY?.trim() &&
-          process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
+        process.env.NVIDIA_API_KEY?.trim() &&
+          process.env.NVIDIA_API_KEY !== 'MY_NVIDIA_API_KEY'
       ),
+      model: process.env.NVIDIA_MODEL || 'nvidia/nemotron-3.5-lightning-30b-a3b',
       tallyMode: process.env.TALLY_MODE ?? 'auto',
       timestamp: new Date().toISOString(),
     });

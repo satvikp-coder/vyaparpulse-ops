@@ -1,0 +1,21 @@
+{
+  "question": "What are the top 3 overdue parties over 60 days?",
+  "contextSummary": {
+    "company": {
+      "name": "Apex Industrial Distributors",
+      "city": "Ahmedabad",
+      "gstin": "24AABCA8421K1Z5"
+    },
+    "kpis": {
+      "totalPendingReceivables": 4165400,
+      "overdueReceivables": 3489400,
+      "overdueInvoiceCount": 9
+    },
+    "receivables": [
+      {"partyName": "Mehta Hardware & Tools", "invoiceNo": "AID/26-27/0418", "amountDue": 645000, "daysOverdue": 113},
+      {"partyName": "Vardhman Pipe Syndicate", "invoiceNo": "AID/26-27/0462", "amountDue": 518500, "daysOverdue": 95},
+      {"partyName": "Kothari Valve & Fittings", "invoiceNo": "AID/26-27/0509", "amountDue": 482000, "daysOverdue": 74}
+    ],
+    "parserStatus": {"sourceName": "Sample Books"}
+  }
+}

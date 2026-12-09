@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: vyaparpulse-ops
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TALLY_MODE
+        value: auto
+      - key: DATABASE_PATH
+        value: ./data/vyaparpulse.sqlite
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: NVIDIA_MODEL
+        value: nvidia/nemotron-3.5-lightning-30b-a3b
+      - key: PORT
+        value: "3000"
+    disk:
+      name: data
+      mountPath: ./data
+      sizeGB: 1

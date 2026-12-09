@@ -1,13 +1,51 @@
-import { GoogleGenAI } from '@google/genai';
 import type { Express } from 'express';
 
-function createGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') return null;
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+const NVIDIA_BASE_URL = 'https://integrate.api.nvidia.com/v1';
+
+function getNvidiaModel(): string {
+  return process.env.NVIDIA_MODEL?.trim() || 'nvidia/nemotron-3.5-lightning-30b-a3b';
+}
+
+function getNvidiaApiKey(): string | null {
+  const key = process.env.NVIDIA_API_KEY?.trim();
+  return key && key !== 'MY_NVIDIA_API_KEY' ? key : null;
+}
+
+async function callNvidiaChat(
+  apiKey: string,
+  model: string,
+  systemInstruction: string,
+  userPrompt: string
+): Promise<string> {
+  const res = await fetch(`${NVIDIA_BASE_URL}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model,
+      messages: [
+        { role: 'system', content: systemInstruction },
+        { role: 'user', content: userPrompt },
+      ],
+      temperature: 0.1,
+      max_tokens: 2048,
+    }),
   });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    const err = new Error(`NVIDIA NIM HTTP ${res.status}: ${errText}`);
+    (err as any).status = res.status;
+    throw err;
+  }
+
+  const data = await res.json() as {
+    choices: Array<{ message: { content: string | null; reasoning_content?: string } }>;
+  };
+  const choice = data.choices[0];
+  return choice?.message?.content ?? choice?.message?.reasoning_content ?? '';
 }
 
 export function registerCopilotRoute(app: Express): void {
@@ -23,13 +61,15 @@ export function registerCopilotRoute(app: Express): void {
         return;
       }
 
-      const ai = createGeminiClient();
-      if (!ai) {
+      const apiKey = getNvidiaApiKey();
+      if (!apiKey) {
         res.status(503).json({
-          error: 'Gemini API key is not configured on the server. Add GEMINI_API_KEY to enable AI Ops Copilot.',
+          error: 'NVIDIA_API_KEY is not configured on the server. Add NVIDIA_API_KEY to enable AI Ops Copilot.',
         });
         return;
       }
+
+      const model = getNvidiaModel();
 
       const safeHistory = Array.isArray(history)
         ? history
@@ -62,31 +102,8 @@ ${conversationBlock}
 BUSINESS OWNER QUESTION:
 ${question.trim()}`;
 
-      const callGeminiWithRetry = async () => {
-        const modelsToTry = ['gemini-4-hydrogen', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
-        let lastErr: unknown;
-        for (let attempt = 0; attempt < modelsToTry.length; attempt += 1) {
-          try {
-            return await ai.models.generateContent({
-              model: modelsToTry[attempt],
-              contents: prompt,
-              config: { systemInstruction },
-            });
-          } catch (err: unknown) {
-            lastErr = err;
-            const e = err as { status?: number; message?: string };
-            const isTransient = e?.status === 503 || e?.status === 429 ||
-              /UNAVAILABLE|high demand|overloaded|503/i.test(e?.message ?? '');
-            if (!isTransient || attempt === modelsToTry.length - 1) throw err;
-            await new Promise((resolve) => setTimeout(resolve, 600 * (attempt + 1)));
-          }
-        }
-        throw lastErr;
-      };
-
-      const response = await callGeminiWithRetry();
-      const answer = response.text?.trim();
-      if (!answer) {
+      const answer = await callNvidiaChat(apiKey, model, systemInstruction, prompt);
+      if (!answer || !answer.trim()) {
         res.status(502).json({ error: 'The AI Copilot returned an empty response. Please try rephrasing your question.' });
         return;
       }
@@ -94,13 +111,15 @@ ${question.trim()}`;
     } catch (err: unknown) {
       const errorObj = err as { status?: number; message?: string };
       const status = typeof errorObj?.status === 'number' ? errorObj.status : 500;
-      const rawMessage = errorObj?.message || 'Unable to reach Gemini API right now.';
-      if (status === 403 || status === 400 || /API_KEY_INVALID|PERMISSION_DENIED/i.test(rawMessage)) {
-        res.status(status).json({ error: 'Gemini API authentication failed. Please check GEMINI_API_KEY.' });
-      } else if (status === 429 || /RESOURCE_EXHAUSTED/i.test(rawMessage)) {
-        res.status(429).json({ error: 'Gemini API rate limit reached. Please wait a moment and try again.' });
-      } else if (status === 503 || /UNAVAILABLE|high demand/i.test(rawMessage)) {
-        res.status(503).json({ error: 'Gemini AI is temporarily experiencing high demand. Please retry shortly.' });
+      const rawMessage = errorObj?.message || 'Unable to reach NVIDIA NIM right now.';
+      if (status === 401 || status === 403 || /API_KEY_INVALID|UNAUTHORIZED|PERMISSION_DENIED/i.test(rawMessage)) {
+        res.status(401).json({ error: 'NVIDIA NIM authentication failed. Please check NVIDIA_API_KEY.' });
+      } else if (status === 429 || /RATE_LIMIT|RESOURCE_EXHAUSTED/i.test(rawMessage)) {
+        res.status(429).json({ error: 'NVIDIA NIM rate limit reached. Please wait a moment and try again.' });
+      } else if (status === 503 || /UNAVAILABLE|OVERLOADED|high demand|max_wait_ms/i.test(rawMessage)) {
+        res.status(503).json({ error: 'NVIDIA NIM is temporarily experiencing high demand. Please retry shortly.' });
+      } else if (status === 404) {
+        res.status(503).json({ error: `Model "${getNvidiaModel()}" not available on this NVIDIA_API_KEY. Check NVIDIA_MODEL or model access.` });
       } else {
         res.status(500).json({ error: 'Unable to complete the AI Copilot request right now. Please try again.' });
       }
